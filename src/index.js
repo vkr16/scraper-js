@@ -4,7 +4,7 @@ const app = express();
 
 app.use(express.json());
 
-const PORT = 3030;
+const PORT = 3000;
 const HEADLESS = false;
 const LOG = true;
 
@@ -58,7 +58,7 @@ async function loadPage({ url, selector }) {
 
     const browser = await chromium.launch({
         headless: HEADLESS,
-        // executablePath: '/usr/bin/chromium-browser',
+        executablePath: '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome',
         args: ['--no-sandbox', '--disable-setuid-sandbox',
             '--disable-dev-shm-usage',
             '--disk-cache-size=0',

@@ -5,8 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 WORKDIR /app/src
 
-RUN npx playwright install --with-deps
-RUN apt-get install xvfb -y
+RUN npx playwright install --with-deps && apt-get install xvfb -y
 RUN apt-get install xauth -y
 
 EXPOSE 3000
