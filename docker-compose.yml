@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: scraper-api
+    env_file:
+      - ./src/.env
 #    ports:
 #      - "3993:3030"
 

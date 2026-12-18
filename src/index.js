@@ -1,6 +1,7 @@
 const { chromium } = require('playwright');
 const express = require('express');
 const fs = require('fs');
+const crypto = require('crypto');
 const app = express();
 
 app.use(express.json());
@@ -8,6 +9,38 @@ app.use(express.json());
 const PORT = 3000;
 const HEADLESS = false;
 const LOG = true;
+
+// --- Autentikasi API key -------------------------------------------------
+// Key diambil dari env API_KEYS (pisahkan dengan koma bila lebih dari satu).
+// Kirim lewat header `X-API-Key: <key>` atau `Authorization: Bearer <key>`.
+// Bila tidak ada key yang dikonfigurasi, semua request ke /v2 ditolak (fail closed).
+const API_KEYS = (process.env.API_KEYS || '')
+    .split(',')
+    .map(k => k.trim())
+    .filter(Boolean);
+
+function safeEqual(a, b) {
+    const ha = crypto.createHash('sha256').update(String(a)).digest();
+    const hb = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(ha, hb);
+}
+
+function requireApiKey(req, res, next) {
+    if (API_KEYS.length === 0) {
+        console.log('API_KEYS is not configured; rejecting request');
+        return res.status(503).json({ success: false, error: 'AUTH_NOT_CONFIGURED' });
+    }
+    let provided = req.get('x-api-key') || '';
+    if (!provided) {
+        const m = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
+        if (m) provided = m[1].trim();
+    }
+    const ok = provided !== '' && API_KEYS.some(k => safeEqual(provided, k));
+    if (!ok) {
+        return res.status(401).json({ success: false, error: 'UNAUTHORIZED' });
+    }
+    next();
+}
 
 app.get('/', (req, res) => {
     res.json({ status: 'OK', app_version: '2.3.0', timestamp: new Date().toLocaleString() });
@@ -17,7 +50,7 @@ app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
 });
 
-app.get('/v2', async (req, res) => {
+app.get('/v2', requireApiKey, async (req, res) => {
     const { name, key, url, selector } = req.body || {};
 
     if (!url) return res.status(400).json({ error: 'Missing URL' });
