@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const express = require('express');
+const fs = require('fs');
 const app = express();
 
 app.use(express.json());
@@ -52,13 +53,27 @@ app.get('/v2', async (req, res) => {
     }
 });
 
+// Cari build Chromium terbaru yang terinstal, supaya tidak perlu edit versi manual
+// setiap kali `npx playwright install` mengunduh Chrome versi baru.
+function findChromePath() {
+    const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/root/.cache/ms-playwright';
+    const dirs = fs.readdirSync(base)
+        .filter(d => /^chromium-\d+$/.test(d))
+        .sort((a, b) => parseInt(b.split('-')[1], 10) - parseInt(a.split('-')[1], 10));
+    for (const d of dirs) {
+        const p = `${base}/${d}/chrome-linux64/chrome`;
+        if (fs.existsSync(p)) return p;
+    }
+    throw new Error('Chromium executable not found in ' + base);
+}
+
 async function loadPage({ url, selector }) {
     if (!url) throw new Error('url is required');
     if (!selector) throw new Error('selector is required');
 
     const browser = await chromium.launch({
         headless: HEADLESS,
-        executablePath: '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome',
+        executablePath: findChromePath(),
         args: ['--no-sandbox', '--disable-setuid-sandbox',
             '--disable-dev-shm-usage',
             '--disk-cache-size=0',
